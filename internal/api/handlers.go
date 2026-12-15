@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"strconv"
 	"time"
 
 	"github.com/mtrejo0/twitter-go-postgres/internal/models"
@@ -40,8 +41,14 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("POST /api/auth/login", s.handleLogin)
 	mux.HandleFunc("POST /api/auth/logout", s.handleLogout)
 	mux.HandleFunc("GET /api/auth/me", s.handleMe)
+
 	mux.Handle("GET /api/tweets", s.requireAuth(http.HandlerFunc(s.handleListTweets)))
 	mux.Handle("POST /api/tweets", s.requireAuth(http.HandlerFunc(s.handleCreateTweet)))
+	mux.Handle("POST /api/tweets/{id}/like", s.requireAuth(http.HandlerFunc(s.handleToggleLike)))
+	mux.Handle("POST /api/tweets/{id}/retweet", s.requireAuth(http.HandlerFunc(s.handleToggleRetweet)))
+	mux.Handle("GET /api/tweets/{id}/comments", s.requireAuth(http.HandlerFunc(s.handleListComments)))
+	mux.Handle("POST /api/tweets/{id}/comments", s.requireAuth(http.HandlerFunc(s.handleCreateComment)))
+
 	mux.Handle("/", http.FileServer(http.Dir(s.staticDir)))
 	return mux
 }
@@ -119,7 +126,8 @@ func (s *Server) handleMe(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleListTweets(w http.ResponseWriter, r *http.Request) {
-	tweets, err := s.store.ListTweets(r.Context())
+	user := userFrom(r.Context())
+	tweets, err := s.store.ListTweets(r.Context(), user.ID)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, err.Error())
 		return
@@ -134,9 +142,13 @@ func (s *Server) handleCreateTweet(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "invalid json")
 		return
 	}
-	tweet, err := s.store.CreateTweet(r.Context(), user.ID, req.Body)
+	tweet, err := s.store.CreateTweet(r.Context(), user.ID, req)
 	if errors.Is(err, store.ErrInvalidTweet) {
-		writeError(w, http.StatusBadRequest, "tweet must be 1-280 characters")
+		writeError(w, http.StatusBadRequest, "post needs text and/or a quote (max 280 chars)")
+		return
+	}
+	if errors.Is(err, store.ErrNotFound) {
+		writeError(w, http.StatusNotFound, "quoted post not found")
 		return
 	}
 	if err != nil {
@@ -144,6 +156,86 @@ func (s *Server) handleCreateTweet(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusCreated, tweet)
+}
+
+func (s *Server) handleToggleLike(w http.ResponseWriter, r *http.Request) {
+	user := userFrom(r.Context())
+	id, ok := parseID(w, r)
+	if !ok {
+		return
+	}
+	res, err := s.store.ToggleLike(r.Context(), user.ID, id)
+	if errors.Is(err, store.ErrNotFound) {
+		writeError(w, http.StatusNotFound, "post not found")
+		return
+	}
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, res)
+}
+
+func (s *Server) handleToggleRetweet(w http.ResponseWriter, r *http.Request) {
+	user := userFrom(r.Context())
+	id, ok := parseID(w, r)
+	if !ok {
+		return
+	}
+	res, err := s.store.ToggleRetweet(r.Context(), user.ID, id)
+	if errors.Is(err, store.ErrNotFound) {
+		writeError(w, http.StatusNotFound, "post not found")
+		return
+	}
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, res)
+}
+
+func (s *Server) handleListComments(w http.ResponseWriter, r *http.Request) {
+	id, ok := parseID(w, r)
+	if !ok {
+		return
+	}
+	comments, err := s.store.ListComments(r.Context(), id)
+	if errors.Is(err, store.ErrNotFound) {
+		writeError(w, http.StatusNotFound, "post not found")
+		return
+	}
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, comments)
+}
+
+func (s *Server) handleCreateComment(w http.ResponseWriter, r *http.Request) {
+	user := userFrom(r.Context())
+	id, ok := parseID(w, r)
+	if !ok {
+		return
+	}
+	var req models.CreateCommentRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid json")
+		return
+	}
+	comment, err := s.store.CreateComment(r.Context(), user.ID, id, req.Body)
+	if errors.Is(err, store.ErrInvalidComment) {
+		writeError(w, http.StatusBadRequest, "comment must be 1-280 characters")
+		return
+	}
+	if errors.Is(err, store.ErrNotFound) {
+		writeError(w, http.StatusNotFound, "post not found")
+		return
+	}
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusCreated, comment)
 }
 
 func (s *Server) requireAuth(next http.Handler) http.Handler {
@@ -196,6 +288,15 @@ func randomToken(n int) (string, error) {
 		return "", err
 	}
 	return hex.EncodeToString(b), nil
+}
+
+func parseID(w http.ResponseWriter, r *http.Request) (int64, bool) {
+	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil || id < 1 {
+		writeError(w, http.StatusBadRequest, "invalid id")
+		return 0, false
+	}
+	return id, true
 }
 
 func writeJSON(w http.ResponseWriter, status int, v any) {

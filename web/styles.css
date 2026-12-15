@@ -1,11 +1,13 @@
 :root {
-  --bg: #0f1419;
-  --panel: #16202a;
-  --line: #2f3b47;
+  --bg: #000;
+  --panel: #0a0a0a;
+  --line: #2f3336;
   --text: #e7e9ea;
-  --muted: #8b98a5;
+  --muted: #71767b;
   --accent: #1d9bf0;
+  --like: #f91880;
   --danger: #f4212e;
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
 }
 
 * { box-sizing: border-box; }
@@ -13,41 +15,56 @@
 html, body {
   margin: 0;
   min-height: 100%;
-  font-family: "IBM Plex Sans", sans-serif;
-  background:
-    radial-gradient(ellipse 70% 40% at 50% -10%, rgba(29, 155, 240, 0.18), transparent 55%),
-    var(--bg);
+  font-family: "IBM Plex Sans", system-ui, sans-serif;
+  background: var(--bg);
   color: var(--text);
+}
+
+body {
+  min-height: 100dvh;
 }
 
 .hidden { display: none !important; }
 
+.screen {
+  min-height: 100dvh;
+}
+
 .auth {
-  min-height: 100vh;
   display: grid;
   place-items: center;
-  padding: 1.5rem;
+  padding: 1.25rem;
+  background:
+    radial-gradient(circle at top, rgba(29, 155, 240, 0.2), transparent 45%),
+    var(--bg);
 }
 
 .auth-card {
   width: min(100%, 420px);
   display: grid;
   gap: 0.85rem;
-  padding: 1.5rem;
+  padding: 1.25rem;
   background: var(--panel);
   border: 1px solid var(--line);
 }
 
 .auth-card h1,
-.top h1 {
+.topbar h1 {
   margin: 0;
-  font-size: 1.5rem;
+  font-size: 1.35rem;
+  line-height: 1.2;
 }
 
-.lead, .whoami {
+.lead, .eyebrow, .whoami-sub {
   margin: 0;
   color: var(--muted);
-  font-size: 0.95rem;
+}
+
+.eyebrow {
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  margin-bottom: 0.2rem;
 }
 
 label {
@@ -60,47 +77,53 @@ label {
 input, textarea {
   width: 100%;
   border: 1px solid var(--line);
-  background: #0f1419;
+  background: #000;
   color: var(--text);
   font: inherit;
-  padding: 0.7rem 0.8rem;
+  padding: 0.8rem 0.85rem;
   outline: none;
+  border-radius: 0;
 }
 
 input:focus, textarea:focus {
   border-color: var(--accent);
 }
 
-.row, .compose-bar, .top {
+.row, .compose-bar, .topbar, .tweet-actions {
   display: flex;
   gap: 0.65rem;
   align-items: center;
 }
 
-.top {
-  justify-content: space-between;
-  padding-bottom: 1rem;
-  border-bottom: 1px solid var(--line);
-}
+.row { width: 100%; }
 
-.primary, .secondary {
+.grow { flex: 1; }
+
+.primary, .secondary, .ghost, .action-btn {
   appearance: none;
   border: none;
   font: inherit;
   font-weight: 600;
-  padding: 0.6rem 1rem;
   cursor: pointer;
 }
 
 .primary {
   background: var(--accent);
   color: #fff;
+  padding: 0.7rem 1rem;
 }
 
 .secondary {
   background: transparent;
   color: var(--text);
   border: 1px solid var(--line);
+  padding: 0.7rem 1rem;
+}
+
+.ghost {
+  background: transparent;
+  color: var(--muted);
+  padding: 0.35rem 0.5rem;
 }
 
 .error {
@@ -112,38 +135,77 @@ input:focus, textarea:focus {
 .app {
   width: min(100%, 600px);
   margin: 0 auto;
-  padding: 1.25rem 1rem 2rem;
+  padding-bottom: calc(4.5rem + var(--safe-bottom));
+}
+
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  justify-content: space-between;
+  padding: 0.85rem 1rem;
+  background: rgba(0, 0, 0, 0.85);
+  backdrop-filter: blur(10px);
+  border-bottom: 1px solid var(--line);
+}
+
+.main {
+  padding: 0 0 1rem;
 }
 
 .compose {
-  margin: 1.1rem 0 1.25rem;
-  padding-bottom: 1.1rem;
+  padding: 1rem;
   border-bottom: 1px solid var(--line);
   display: grid;
-  gap: 0.65rem;
+  gap: 0.7rem;
 }
 
 .compose textarea {
   resize: vertical;
-  min-height: 88px;
+  min-height: 96px;
+  font-size: 1.05rem;
+  line-height: 1.4;
 }
 
 .compose-bar {
-  justify-content: space-between;
+  justify-content: flex-end;
 }
 
 #char-count {
   color: var(--muted);
   font-size: 0.85rem;
+  margin-right: auto;
+}
+
+.quote-preview,
+.quoted {
+  border: 1px solid var(--line);
+  padding: 0.75rem 0.85rem;
+  background: #080808;
+}
+
+.quote-preview-user,
+.quoted-user {
+  display: block;
+  font-weight: 700;
+  font-size: 0.9rem;
+  margin-bottom: 0.25rem;
+}
+
+.quote-preview-body,
+.quoted-body {
+  margin: 0;
+  color: var(--text);
+  white-space: pre-wrap;
+  line-height: 1.4;
 }
 
 .feed {
   display: grid;
-  gap: 0;
 }
 
 .tweet {
-  padding: 1rem 0;
+  padding: 0.95rem 1rem 0.75rem;
   border-bottom: 1px solid var(--line);
 }
 
@@ -164,13 +226,123 @@ input:focus, textarea:focus {
 }
 
 .tweet-body {
-  margin: 0;
+  margin: 0 0 0.65rem;
   white-space: pre-wrap;
   line-height: 1.45;
-  font-size: 1.02rem;
+  font-size: 1.05rem;
+}
+
+.tweet-actions {
+  gap: 0.25rem;
+  margin-top: 0.25rem;
+}
+
+.action-btn {
+  background: transparent;
+  color: var(--muted);
+  padding: 0.45rem 0.6rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.85rem;
+  min-height: 2.5rem;
+}
+
+.action-btn:hover,
+.action-btn:focus-visible {
+  color: var(--accent);
+}
+
+.action-btn.liked {
+  color: var(--like);
+}
+
+.action-btn.retweeted {
+  color: #00ba7c;
+}
+
+.repost-banner {
+  margin: 0 0 0.35rem;
+  color: var(--muted);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.comments {
+  margin-top: 0.65rem;
+  padding-top: 0.65rem;
+  border-top: 1px solid var(--line);
+  display: grid;
+  gap: 0.65rem;
+}
+
+.comment {
+  display: grid;
+  gap: 0.15rem;
+}
+
+.comment-user {
+  font-weight: 700;
+  font-size: 0.9rem;
+}
+
+.comment-body {
+  margin: 0;
+  white-space: pre-wrap;
+  color: var(--text);
+  line-height: 1.4;
+}
+
+.comment-form {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0.5rem;
+}
+
+.comment-form input {
+  padding: 0.65rem 0.75rem;
 }
 
 .empty {
   color: var(--muted);
-  padding: 1.5rem 0;
+  padding: 1.5rem 1rem;
+}
+
+.bottom-nav {
+  position: fixed;
+  left: 50%;
+  bottom: 0;
+  transform: translateX(-50%);
+  width: min(100%, 600px);
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.25rem;
+  padding: 0.45rem 0.75rem calc(0.45rem + var(--safe-bottom));
+  background: rgba(0, 0, 0, 0.92);
+  border-top: 1px solid var(--line);
+  backdrop-filter: blur(10px);
+}
+
+.nav-item {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-weight: 700;
+  padding: 0.8rem 0.5rem;
+  cursor: pointer;
+}
+
+.nav-item.active,
+.nav-item:hover {
+  color: var(--text);
+}
+
+@media (min-width: 700px) {
+  .app {
+    border-left: 1px solid var(--line);
+    border-right: 1px solid var(--line);
+    min-height: 100dvh;
+  }
 }

@@ -1,10 +1,20 @@
 # twitter-go-postgres
 
-A tiny Twitter-style timeline built with Go and Postgres. Register, log in, log out, and post short updates.
+A simple, mobile-first Twitter-style timeline with Go + Postgres.
 
 ## Live demo
 
-http://159.89.43.134:8080
+http://159.65.245.184
+
+## Features
+
+- Register / log in / log out
+- Home feed of text posts
+- Likes
+- Comments
+- Retweets
+- Quote posts
+- Session cookie auth (30 days)
 
 ## Run locally
 
@@ -18,11 +28,11 @@ Open [http://localhost:8080](http://localhost:8080).
 
 ## Environment
 
+Copy `.env.example`. Do not commit production secrets.
+
 | Variable | Default | Description |
 |----------|---------|-------------|
 | `DATABASE_URL` | local docker on `:5433` | Postgres URL |
 | `ADDR` | `:8080` | HTTP listen address |
 | `STATIC_DIR` | `web` | Frontend directory |
 | `MIGRATION_PATH` | `migrations` | SQL migrations |
-
-Do not commit real production secrets. Use `.env.example` as a template.
