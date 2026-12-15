@@ -41,3 +41,7 @@ Copy `.env.example`. Do not commit production secrets.
 | `ADDR` | `:8080` | HTTP listen address |
 | `STATIC_DIR` | `web` | Frontend directory |
 | `MIGRATION_PATH` | `migrations` | SQL migrations |
+
+
+<img width="794" height="975" alt="image" src="https://github.com/user-attachments/assets/71b25e44-2f11-425f-a996-019d95fc3127" />
+
