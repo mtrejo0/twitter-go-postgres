@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>twitter-go-postgres</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div id="auth" class="auth hidden">
+    <form id="auth-form" class="auth-card">
+      <h1>twitter-go-postgres</h1>
+      <p class="lead">Simple timeline. Log in or create an account.</p>
+      <label>Username<input id="username" autocomplete="username" required minlength="3" maxlength="32" /></label>
+      <label>Password<input id="password" type="password" autocomplete="current-password" required minlength="6" /></label>
+      <p id="auth-error" class="error" hidden></p>
+      <div class="row">
+        <button type="submit" class="primary">Log in</button>
+        <button type="button" id="register-btn" class="secondary">Sign up</button>
+      </div>
+    </form>
+  </div>
+
+  <div id="app" class="app hidden">
+    <header class="top">
+      <div>
+        <h1>Home</h1>
+        <p id="whoami" class="whoami"></p>
+      </div>
+      <button type="button" id="logout-btn" class="secondary">Log out</button>
+    </header>
+
+    <form id="compose" class="compose">
+      <textarea id="tweet-body" maxlength="280" placeholder="What's happening?" rows="3" required></textarea>
+      <div class="compose-bar">
+        <span id="char-count">280</span>
+        <button type="submit" class="primary">Post</button>
+      </div>
+      <p id="compose-error" class="error" hidden></p>
+    </form>
+
+    <section id="feed" class="feed" aria-label="Timeline"></section>
+  </div>
+
+  <script src="/app.js"></script>
+</body>
+</html>

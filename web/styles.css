@@ -1,0 +1,176 @@
+:root {
+  --bg: #0f1419;
+  --panel: #16202a;
+  --line: #2f3b47;
+  --text: #e7e9ea;
+  --muted: #8b98a5;
+  --accent: #1d9bf0;
+  --danger: #f4212e;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  min-height: 100%;
+  font-family: "IBM Plex Sans", sans-serif;
+  background:
+    radial-gradient(ellipse 70% 40% at 50% -10%, rgba(29, 155, 240, 0.18), transparent 55%),
+    var(--bg);
+  color: var(--text);
+}
+
+.hidden { display: none !important; }
+
+.auth {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 1.5rem;
+}
+
+.auth-card {
+  width: min(100%, 420px);
+  display: grid;
+  gap: 0.85rem;
+  padding: 1.5rem;
+  background: var(--panel);
+  border: 1px solid var(--line);
+}
+
+.auth-card h1,
+.top h1 {
+  margin: 0;
+  font-size: 1.5rem;
+}
+
+.lead, .whoami {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.95rem;
+}
+
+label {
+  display: grid;
+  gap: 0.35rem;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+input, textarea {
+  width: 100%;
+  border: 1px solid var(--line);
+  background: #0f1419;
+  color: var(--text);
+  font: inherit;
+  padding: 0.7rem 0.8rem;
+  outline: none;
+}
+
+input:focus, textarea:focus {
+  border-color: var(--accent);
+}
+
+.row, .compose-bar, .top {
+  display: flex;
+  gap: 0.65rem;
+  align-items: center;
+}
+
+.top {
+  justify-content: space-between;
+  padding-bottom: 1rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.primary, .secondary {
+  appearance: none;
+  border: none;
+  font: inherit;
+  font-weight: 600;
+  padding: 0.6rem 1rem;
+  cursor: pointer;
+}
+
+.primary {
+  background: var(--accent);
+  color: #fff;
+}
+
+.secondary {
+  background: transparent;
+  color: var(--text);
+  border: 1px solid var(--line);
+}
+
+.error {
+  margin: 0;
+  color: var(--danger);
+  font-size: 0.85rem;
+}
+
+.app {
+  width: min(100%, 600px);
+  margin: 0 auto;
+  padding: 1.25rem 1rem 2rem;
+}
+
+.compose {
+  margin: 1.1rem 0 1.25rem;
+  padding-bottom: 1.1rem;
+  border-bottom: 1px solid var(--line);
+  display: grid;
+  gap: 0.65rem;
+}
+
+.compose textarea {
+  resize: vertical;
+  min-height: 88px;
+}
+
+.compose-bar {
+  justify-content: space-between;
+}
+
+#char-count {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.feed {
+  display: grid;
+  gap: 0;
+}
+
+.tweet {
+  padding: 1rem 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.tweet-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.35rem;
+}
+
+.tweet-user {
+  font-weight: 700;
+}
+
+.tweet-time {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.tweet-body {
+  margin: 0;
+  white-space: pre-wrap;
+  line-height: 1.45;
+  font-size: 1.02rem;
+}
+
+.empty {
+  color: var(--muted);
+  padding: 1.5rem 0;
+}
