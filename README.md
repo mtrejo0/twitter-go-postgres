@@ -10,6 +10,11 @@ http://159.65.245.184
 
 - Register / log in / log out
 - Home feed of text posts
+- Profile page (posts, retweets, followers / following)
+- Follow / unfollow (home feed shows you + people you follow)
+- Search posts by text, `#hashtags`, and `@users` that exist (infinite scroll)
+- Home and profile feeds load more as you scroll
+- Clickable `@mentions` (existing users) and `#hashtags` in posts
 - Likes
 - Comments
 - Retweets

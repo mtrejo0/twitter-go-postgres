@@ -27,30 +27,59 @@
   <div id="app" class="screen app hidden">
     <header class="topbar">
       <div>
-        <p class="eyebrow">Home</p>
+        <p class="eyebrow" id="view-label">Home</p>
         <h1 id="whoami">@you</h1>
       </div>
       <button type="button" id="logout-btn" class="ghost">Log out</button>
     </header>
 
     <main class="main">
-      <form id="compose" class="compose">
-        <textarea id="tweet-body" maxlength="280" placeholder="What's happening?" rows="3"></textarea>
-        <div id="quote-preview" class="quote-preview hidden"></div>
-        <div class="compose-bar">
-          <button type="button" id="clear-quote" class="ghost hidden">Clear quote</button>
-          <span id="char-count">280</span>
-          <button type="submit" class="primary">Post</button>
-        </div>
-        <p id="compose-error" class="error" hidden></p>
-      </form>
+      <section id="home-panel" class="panel">
+        <form id="compose" class="compose">
+          <textarea id="tweet-body" maxlength="280" placeholder="What's happening?" rows="3"></textarea>
+          <div id="quote-preview" class="quote-preview hidden"></div>
+          <div class="compose-bar">
+            <button type="button" id="clear-quote" class="ghost hidden">Clear quote</button>
+            <span id="char-count">280</span>
+            <button type="submit" class="primary">Post</button>
+          </div>
+          <p id="compose-error" class="error" hidden></p>
+        </form>
+        <section id="feed" class="feed" aria-label="Home timeline"></section>
+        <div id="home-sentinel" class="scroll-sentinel" hidden>Loading more…</div>
+      </section>
 
-      <section id="feed" class="feed" aria-label="Home timeline"></section>
+      <section id="profile-panel" class="panel hidden" aria-label="Profile">
+        <div class="profile-card">
+          <div class="profile-top">
+            <div>
+              <p class="profile-handle" id="profile-handle">@you</p>
+              <p class="profile-meta" id="profile-meta"></p>
+            </div>
+            <button type="button" id="follow-btn" class="primary hidden">Follow</button>
+          </div>
+          <div class="profile-stats" id="profile-stats"></div>
+        </div>
+        <section id="profile-feed" class="feed" aria-label="Profile posts"></section>
+        <div id="profile-sentinel" class="scroll-sentinel" hidden>Loading more…</div>
+      </section>
+
+      <section id="search-panel" class="panel hidden" aria-label="Search">
+        <form id="search-form" class="search-form">
+          <input id="search-input" type="search" placeholder="Search text, @user, or #tag" maxlength="100" autocomplete="off" />
+          <button type="submit" class="primary">Search</button>
+        </form>
+        <p id="search-meta" class="search-meta" hidden></p>
+        <section id="search-users" class="user-results" aria-label="Matching users" hidden></section>
+        <section id="search-feed" class="feed" aria-label="Search results"></section>
+        <div id="search-sentinel" class="scroll-sentinel" hidden>Loading more…</div>
+      </section>
     </main>
 
     <nav class="bottom-nav" aria-label="Primary">
-      <button type="button" class="nav-item active" data-jump="top">Home</button>
-      <button type="button" class="nav-item" id="compose-jump">Post</button>
+      <button type="button" class="nav-item active" data-view="home">Home</button>
+      <button type="button" class="nav-item" data-view="search">Search</button>
+      <button type="button" class="nav-item" data-view="profile">Profile</button>
     </nav>
   </div>
 

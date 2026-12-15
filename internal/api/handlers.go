@@ -8,6 +8,7 @@ import (
 	"errors"
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/mtrejo0/twitter-go-postgres/internal/models"
@@ -48,6 +49,10 @@ func (s *Server) Routes() http.Handler {
 	mux.Handle("POST /api/tweets/{id}/retweet", s.requireAuth(http.HandlerFunc(s.handleToggleRetweet)))
 	mux.Handle("GET /api/tweets/{id}/comments", s.requireAuth(http.HandlerFunc(s.handleListComments)))
 	mux.Handle("POST /api/tweets/{id}/comments", s.requireAuth(http.HandlerFunc(s.handleCreateComment)))
+	mux.Handle("GET /api/users/lookup", s.requireAuth(http.HandlerFunc(s.handleLookupUsers)))
+	mux.Handle("GET /api/users/{username}", s.requireAuth(http.HandlerFunc(s.handleGetProfile)))
+	mux.Handle("POST /api/users/{username}/follow", s.requireAuth(http.HandlerFunc(s.handleToggleFollow)))
+	mux.Handle("GET /api/search", s.requireAuth(http.HandlerFunc(s.handleSearch)))
 
 	mux.Handle("/", http.FileServer(http.Dir(s.staticDir)))
 	return mux
@@ -127,12 +132,87 @@ func (s *Server) handleMe(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) handleListTweets(w http.ResponseWriter, r *http.Request) {
 	user := userFrom(r.Context())
-	tweets, err := s.store.ListTweets(r.Context(), user.ID)
+	page, _ := strconv.Atoi(r.URL.Query().Get("page"))
+	limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))
+	feed, err := s.store.ListTweets(r.Context(), user.ID, page, limit)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
-	writeJSON(w, http.StatusOK, tweets)
+	writeJSON(w, http.StatusOK, feed)
+}
+
+func (s *Server) handleGetProfile(w http.ResponseWriter, r *http.Request) {
+	user := userFrom(r.Context())
+	username := r.PathValue("username")
+	page, _ := strconv.Atoi(r.URL.Query().Get("page"))
+	limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))
+	profile, err := s.store.GetProfile(r.Context(), username, user.ID, page, limit)
+	if errors.Is(err, store.ErrNotFound) {
+		writeError(w, http.StatusNotFound, "user not found")
+		return
+	}
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, profile)
+}
+
+func (s *Server) handleToggleFollow(w http.ResponseWriter, r *http.Request) {
+	user := userFrom(r.Context())
+	username := r.PathValue("username")
+	targetID, err := s.store.UserIDByUsername(r.Context(), username)
+	if errors.Is(err, store.ErrNotFound) {
+		writeError(w, http.StatusNotFound, "user not found")
+		return
+	}
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	res, err := s.store.ToggleFollow(r.Context(), user.ID, targetID)
+	if errors.Is(err, store.ErrInvalidAuth) {
+		writeError(w, http.StatusBadRequest, "cannot follow yourself")
+		return
+	}
+	if errors.Is(err, store.ErrNotFound) {
+		writeError(w, http.StatusNotFound, "user not found")
+		return
+	}
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, res)
+}
+
+func (s *Server) handleSearch(w http.ResponseWriter, r *http.Request) {
+	user := userFrom(r.Context())
+	q := strings.TrimSpace(r.URL.Query().Get("q"))
+	page, _ := strconv.Atoi(r.URL.Query().Get("page"))
+	limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))
+	res, err := s.store.Search(r.Context(), user.ID, q, page, limit)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, res)
+}
+
+func (s *Server) handleLookupUsers(w http.ResponseWriter, r *http.Request) {
+	raw := strings.TrimSpace(r.URL.Query().Get("names"))
+	if raw == "" {
+		writeJSON(w, http.StatusOK, []models.User{})
+		return
+	}
+	parts := strings.Split(raw, ",")
+	users, err := s.store.LookupUsers(r.Context(), parts)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, users)
 }
 
 func (s *Server) handleCreateTweet(w http.ResponseWriter, r *http.Request) {

@@ -308,6 +308,157 @@ input:focus, textarea:focus {
   padding: 1.5rem 1rem;
 }
 
+.profile-card {
+  padding: 1.15rem 1rem 1rem;
+  border-bottom: 1px solid var(--line);
+  display: grid;
+  gap: 0.4rem;
+  background:
+    linear-gradient(180deg, rgba(29, 155, 240, 0.12), transparent 70%),
+    var(--panel);
+}
+
+.profile-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+#follow-btn {
+  flex-shrink: 0;
+  min-width: 6.5rem;
+}
+
+#follow-btn.following {
+  background: transparent;
+  color: var(--text);
+  border: 1px solid var(--line);
+}
+
+.profile-handle {
+  margin: 0;
+  font-size: 1.4rem;
+  font-weight: 700;
+}
+
+.profile-meta {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.profile-stats {
+  display: flex;
+  gap: 1.1rem;
+  margin-top: 0.35rem;
+  color: var(--muted);
+  font-size: 0.95rem;
+}
+
+.profile-stats strong {
+  color: var(--text);
+  font-weight: 700;
+}
+
+.user-link {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: inherit;
+  padding: 0;
+  cursor: pointer;
+  text-align: left;
+}
+
+.user-link:hover,
+.user-link:focus-visible {
+  color: var(--accent);
+  text-decoration: underline;
+}
+
+.search-form {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0.5rem;
+  padding: 1rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.search-meta {
+  margin: 0;
+  padding: 0.75rem 1rem 0;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.user-results {
+  display: grid;
+  border-bottom: 1px solid var(--line);
+}
+
+.user-result {
+  appearance: none;
+  border: none;
+  border-bottom: 1px solid var(--line);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  padding: 0.95rem 1rem;
+  cursor: pointer;
+  display: grid;
+  gap: 0.15rem;
+}
+
+.user-result:last-child {
+  border-bottom: none;
+}
+
+.user-result:hover,
+.user-result:focus-visible {
+  background: #0d0d0d;
+}
+
+.user-result-name {
+  font-weight: 700;
+}
+
+.user-result-meta {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.tweet-body .mention,
+.tweet-body .hashtag,
+.quoted-body .mention,
+.quoted-body .hashtag,
+.comment-body .mention,
+.comment-body .hashtag {
+  color: var(--accent);
+  font: inherit;
+  font-weight: 600;
+  background: transparent;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+}
+
+.tweet-body .mention.missing {
+  color: inherit;
+  font-weight: inherit;
+  cursor: inherit;
+}
+
+.scroll-sentinel {
+  padding: 1rem;
+  text-align: center;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
 .bottom-nav {
   position: fixed;
   left: 50%;
@@ -315,7 +466,7 @@ input:focus, textarea:focus {
   transform: translateX(-50%);
   width: min(100%, 600px);
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: 1fr 1fr 1fr;
   gap: 0.25rem;
   padding: 0.45rem 0.75rem calc(0.45rem + var(--safe-bottom));
   background: rgba(0, 0, 0, 0.92);

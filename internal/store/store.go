@@ -192,7 +192,103 @@ func (s *Store) UserBySession(ctx context.Context, token string) (models.User, e
 	return user, err
 }
 
-func (s *Store) ListTweets(ctx context.Context, viewerID int64) ([]models.Tweet, error) {
+func (s *Store) ListTweets(ctx context.Context, viewerID int64, page, limit int) (models.FeedResponse, error) {
+	return s.queryFeed(ctx, viewerID, 0, page, limit)
+}
+
+func (s *Store) GetProfile(ctx context.Context, username string, viewerID int64, page, limit int) (models.Profile, error) {
+	username = strings.TrimSpace(strings.ToLower(username))
+	var profile models.Profile
+	err := s.pool.QueryRow(ctx, `
+		SELECT
+			u.id, u.username, u.created_at,
+			(SELECT COUNT(*) FROM tweets t WHERE t.user_id = u.id),
+			(SELECT COUNT(*) FROM retweets r WHERE r.user_id = u.id),
+			(SELECT COUNT(*) FROM follows f WHERE f.following_id = u.id),
+			(SELECT COUNT(*) FROM follows f WHERE f.follower_id = u.id),
+			EXISTS(SELECT 1 FROM follows f WHERE f.follower_id = $2 AND f.following_id = u.id)
+		FROM users u
+		WHERE lower(u.username) = $1
+	`, username, viewerID).Scan(
+		&profile.ID, &profile.Username, &profile.CreatedAt,
+		&profile.TweetCount, &profile.RetweetCount,
+		&profile.FollowerCount, &profile.FollowingCount, &profile.Following,
+	)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return models.Profile{}, ErrNotFound
+	}
+	if err != nil {
+		return models.Profile{}, err
+	}
+	profile.IsSelf = profile.ID == viewerID
+	feed, err := s.queryFeed(ctx, viewerID, profile.ID, page, limit)
+	if err != nil {
+		return models.Profile{}, err
+	}
+	profile.Tweets = feed.Tweets
+	profile.Page = feed.Page
+	profile.Limit = feed.Limit
+	profile.HasMore = feed.HasMore
+	return profile, nil
+}
+
+func (s *Store) UserIDByUsername(ctx context.Context, username string) (int64, error) {
+	username = strings.TrimSpace(strings.ToLower(username))
+	var id int64
+	err := s.pool.QueryRow(ctx, `SELECT id FROM users WHERE lower(username)=$1`, username).Scan(&id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return 0, ErrNotFound
+	}
+	return id, err
+}
+
+func (s *Store) ToggleFollow(ctx context.Context, followerID, followingID int64) (models.FollowResponse, error) {
+	if followerID == followingID {
+		return models.FollowResponse{}, fmt.Errorf("%w: cannot follow yourself", ErrInvalidAuth)
+	}
+	var exists bool
+	if err := s.pool.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM users WHERE id=$1)`, followingID).Scan(&exists); err != nil {
+		return models.FollowResponse{}, err
+	}
+	if !exists {
+		return models.FollowResponse{}, ErrNotFound
+	}
+
+	tag, err := s.pool.Exec(ctx, `DELETE FROM follows WHERE follower_id=$1 AND following_id=$2`, followerID, followingID)
+	if err != nil {
+		return models.FollowResponse{}, err
+	}
+	following := false
+	if tag.RowsAffected() == 0 {
+		if _, err := s.pool.Exec(ctx, `INSERT INTO follows (follower_id, following_id) VALUES ($1, $2)`, followerID, followingID); err != nil {
+			return models.FollowResponse{}, err
+		}
+		following = true
+	}
+
+	var followers, followingCount int64
+	if err := s.pool.QueryRow(ctx, `SELECT COUNT(*) FROM follows WHERE following_id=$1`, followingID).Scan(&followers); err != nil {
+		return models.FollowResponse{}, err
+	}
+	if err := s.pool.QueryRow(ctx, `SELECT COUNT(*) FROM follows WHERE follower_id=$1`, followingID).Scan(&followingCount); err != nil {
+		return models.FollowResponse{}, err
+	}
+	return models.FollowResponse{
+		Following:      following,
+		FollowerCount:  followers,
+		FollowingCount: followingCount,
+	}, nil
+}
+
+// queryFeed returns the home timeline when authorID is 0, otherwise that user's posts + retweets.
+func (s *Store) queryFeed(ctx context.Context, viewerID, authorID int64, page, limit int) (models.FeedResponse, error) {
+	page, limit = clampPage(page, limit)
+	offset := (page - 1) * limit
+	out := models.FeedResponse{
+		Page:   page,
+		Limit:  limit,
+		Tweets: []models.Tweet{},
+	}
 	rows, err := s.pool.Query(ctx, `
 		WITH feed AS (
 			SELECT
@@ -210,6 +306,13 @@ func (s *Store) ListTweets(ctx context.Context, viewerID int64) ([]models.Tweet,
 			JOIN users u ON u.id = t.user_id
 			LEFT JOIN tweets q ON q.id = t.quote_of_id
 			LEFT JOIN users qu ON qu.id = q.user_id
+			WHERE (
+				($2::bigint = 0 AND (
+					t.user_id = $1
+					OR EXISTS(SELECT 1 FROM follows f WHERE f.follower_id = $1 AND f.following_id = t.user_id)
+				))
+				OR ($2::bigint <> 0 AND t.user_id = $2)
+			)
 
 			UNION ALL
 
@@ -230,6 +333,13 @@ func (s *Store) ListTweets(ctx context.Context, viewerID int64) ([]models.Tweet,
 			JOIN users ru ON ru.id = r.user_id
 			LEFT JOIN tweets q ON q.id = t.quote_of_id
 			LEFT JOIN users qu ON qu.id = q.user_id
+			WHERE (
+				($2::bigint = 0 AND (
+					r.user_id = $1
+					OR EXISTS(SELECT 1 FROM follows f WHERE f.follower_id = $1 AND f.following_id = r.user_id)
+				))
+				OR ($2::bigint <> 0 AND r.user_id = $2)
+			)
 		)
 		SELECT
 			id, user_id, username, body, quote_of_id, original_created_at,
@@ -237,22 +347,220 @@ func (s *Store) ListTweets(ctx context.Context, viewerID int64) ([]models.Tweet,
 			like_count, comment_count, retweet_count, liked_by_me, retweeted_by_me, retweeted_by
 		FROM feed
 		ORDER BY sort_at DESC, sort_id DESC
-		LIMIT 100
-	`, viewerID)
+		LIMIT $3 OFFSET $4
+	`, viewerID, authorID, limit+1, offset)
+	if err != nil {
+		return models.FeedResponse{}, err
+	}
+	defer rows.Close()
+
+	tweets := make([]models.Tweet, 0, limit)
+	for rows.Next() {
+		tweet, err := scanTweet(rows)
+		if err != nil {
+			return models.FeedResponse{}, err
+		}
+		tweets = append(tweets, tweet)
+	}
+	if err := rows.Err(); err != nil {
+		return models.FeedResponse{}, err
+	}
+	if len(tweets) > limit {
+		out.HasMore = true
+		tweets = tweets[:limit]
+	}
+	out.Tweets = tweets
+	return out, nil
+}
+
+func (s *Store) Search(ctx context.Context, viewerID int64, query string, page, limit int) (models.SearchResponse, error) {
+	query = strings.TrimSpace(query)
+	page, limit = clampPage(page, limit)
+	out := models.SearchResponse{
+		Query:  query,
+		Kind:   "posts",
+		Page:   page,
+		Limit:  limit,
+		Tweets: []models.Tweet{},
+		Users:  []models.User{},
+	}
+	if query == "" {
+		return out, nil
+	}
+
+	if strings.HasPrefix(query, "@") {
+		return s.searchUsers(ctx, strings.TrimPrefix(query, "@"), page, limit)
+	}
+
+	searchText := query
+	if strings.HasPrefix(query, "#") {
+		tag := strings.TrimPrefix(query, "#")
+		tag = strings.TrimSpace(tag)
+		if tag == "" {
+			return out, nil
+		}
+		searchText = "#" + tag
+	}
+	return s.searchTweets(ctx, viewerID, query, searchText, page, limit)
+}
+
+func (s *Store) LookupUsers(ctx context.Context, names []string) ([]models.User, error) {
+	cleaned := make([]string, 0, len(names))
+	seen := map[string]struct{}{}
+	for _, name := range names {
+		name = strings.TrimSpace(strings.TrimPrefix(name, "@"))
+		name = strings.ToLower(name)
+		if name == "" {
+			continue
+		}
+		if _, ok := seen[name]; ok {
+			continue
+		}
+		seen[name] = struct{}{}
+		cleaned = append(cleaned, name)
+	}
+	if len(cleaned) == 0 {
+		return []models.User{}, nil
+	}
+	rows, err := s.pool.Query(ctx, `
+		SELECT id, username, created_at
+		FROM users
+		WHERE lower(username) = ANY($1::text[])
+		ORDER BY username ASC
+	`, cleaned)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
+	users := make([]models.User, 0)
+	for rows.Next() {
+		var u models.User
+		if err := rows.Scan(&u.ID, &u.Username, &u.CreatedAt); err != nil {
+			return nil, err
+		}
+		users = append(users, u)
+	}
+	return users, rows.Err()
+}
 
-	tweets := make([]models.Tweet, 0)
+func (s *Store) searchUsers(ctx context.Context, query string, page, limit int) (models.SearchResponse, error) {
+	query = strings.TrimSpace(strings.ToLower(query))
+	out := models.SearchResponse{
+		Query:  "@" + query,
+		Kind:   "users",
+		Page:   page,
+		Limit:  limit,
+		Tweets: []models.Tweet{},
+		Users:  []models.User{},
+	}
+	if query == "" {
+		return out, nil
+	}
+	pattern := escapeLike(query) + "%"
+	offset := (page - 1) * limit
+	if err := s.pool.QueryRow(ctx, `
+		SELECT COUNT(*) FROM users WHERE lower(username) LIKE $1 ESCAPE '\'
+	`, pattern).Scan(&out.Total); err != nil {
+		return models.SearchResponse{}, err
+	}
+	rows, err := s.pool.Query(ctx, `
+		SELECT id, username, created_at
+		FROM users
+		WHERE lower(username) LIKE $1 ESCAPE '\'
+		ORDER BY username ASC
+		LIMIT $2 OFFSET $3
+	`, pattern, limit, offset)
+	if err != nil {
+		return models.SearchResponse{}, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var u models.User
+		if err := rows.Scan(&u.ID, &u.Username, &u.CreatedAt); err != nil {
+			return models.SearchResponse{}, err
+		}
+		out.Users = append(out.Users, u)
+	}
+	if err := rows.Err(); err != nil {
+		return models.SearchResponse{}, err
+	}
+	out.HasMore = int64(page*limit) < out.Total
+	return out, nil
+}
+
+func (s *Store) searchTweets(ctx context.Context, viewerID int64, displayQuery, searchText string, page, limit int) (models.SearchResponse, error) {
+	out := models.SearchResponse{
+		Query:  displayQuery,
+		Kind:   "posts",
+		Page:   page,
+		Limit:  limit,
+		Tweets: []models.Tweet{},
+		Users:  []models.User{},
+	}
+	pattern := "%" + escapeLike(searchText) + "%"
+	offset := (page - 1) * limit
+
+	if err := s.pool.QueryRow(ctx, `
+		SELECT COUNT(*)
+		FROM tweets t
+		WHERE t.body ILIKE $1 ESCAPE '\'
+	`, pattern).Scan(&out.Total); err != nil {
+		return models.SearchResponse{}, err
+	}
+
+	rows, err := s.pool.Query(ctx, `
+		SELECT
+			t.id, t.user_id, u.username, t.body, t.quote_of_id, t.created_at,
+			COALESCE(q.id, 0), COALESCE(qu.username, ''), COALESCE(q.body, ''),
+			(SELECT COUNT(*) FROM likes l WHERE l.tweet_id = t.id) AS like_count,
+			(SELECT COUNT(*) FROM comments c WHERE c.tweet_id = t.id) AS comment_count,
+			(SELECT COUNT(*) FROM retweets r WHERE r.tweet_id = t.id) AS retweet_count,
+			EXISTS(SELECT 1 FROM likes l WHERE l.tweet_id = t.id AND l.user_id = $2) AS liked_by_me,
+			EXISTS(SELECT 1 FROM retweets r WHERE r.tweet_id = t.id AND r.user_id = $2) AS retweeted_by_me,
+			''::text AS retweeted_by
+		FROM tweets t
+		JOIN users u ON u.id = t.user_id
+		LEFT JOIN tweets q ON q.id = t.quote_of_id
+		LEFT JOIN users qu ON qu.id = q.user_id
+		WHERE t.body ILIKE $1 ESCAPE '\'
+		ORDER BY t.created_at DESC, t.id DESC
+		LIMIT $3 OFFSET $4
+	`, pattern, viewerID, limit, offset)
+	if err != nil {
+		return models.SearchResponse{}, err
+	}
+	defer rows.Close()
+
 	for rows.Next() {
 		tweet, err := scanTweet(rows)
 		if err != nil {
-			return nil, err
+			return models.SearchResponse{}, err
 		}
-		tweets = append(tweets, tweet)
+		out.Tweets = append(out.Tweets, tweet)
 	}
-	return tweets, rows.Err()
+	if err := rows.Err(); err != nil {
+		return models.SearchResponse{}, err
+	}
+	out.HasMore = int64(page*limit) < out.Total
+	return out, nil
+}
+
+func clampPage(page, limit int) (int, int) {
+	if page < 1 {
+		page = 1
+	}
+	if limit < 1 {
+		limit = 20
+	}
+	if limit > 50 {
+		limit = 50
+	}
+	return page, limit
+}
+
+func escapeLike(s string) string {
+	replacer := strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`)
+	return replacer.Replace(s)
 }
 
 func (s *Store) GetTweet(ctx context.Context, id, viewerID int64) (models.Tweet, error) {
